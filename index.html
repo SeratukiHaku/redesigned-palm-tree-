@@ -500,11 +500,12 @@
       <span class="card-sub">（すばやさ）</span>
     </button>
 
-    <button type="button" class="menu-card btn-exit" onclick="playSound('tap'); alert('おつかれさまでした！またあそぼうね！');">
-      <span class="card-icon">👋</span>
-      <span class="card-title">おわり</span>
-      <span class="card-sub">（ゲーム終了）</span>
-    </button>
+    <button type="button" class="menu-card btn-exit"
+        onclick="playSound('tap'); finishPlayerSession();">
+  <span class="card-icon">👋</span>
+  <span class="card-title">おわり</span>
+  <span class="card-sub">（ゲーム終了・ログアウト）</span>
+</button>
   </div>
 </div>
   <!-- ※ホーム画面の<style>は既存のものをそのまま残してください -->
@@ -2128,6 +2129,16 @@
     }
 
     function logoutFromApp() {
+      // プレイヤー用：ゲーム終了時にログアウト
+function finishPlayerSession() {
+  if (!isLoggedIn) return;
+
+  // 管理者はこのボタンからログアウトさせない
+  if (window.gameIsAdmin) return;
+
+  // ログアウト処理
+  logoutFromApp();
+}
       isLoggedIn = false;
       currentPlayerName = '';
       currentAdminPassword = '';
