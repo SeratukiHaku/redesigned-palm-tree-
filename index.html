@@ -501,7 +501,7 @@
     </button>
 
     <button type="button" class="menu-card btn-exit"
-        onclick="playSound('tap'); finishPlayerSession();">
+  onclick="endGameAndLogout()">
   <span class="card-icon">👋</span>
   <span class="card-title">おわり</span>
   <span class="card-sub">（ゲーム終了・ログアウト）</span>
@@ -2129,6 +2129,33 @@
     }
 
     function logoutFromApp() {
+      // ゲーム終了時のプレイヤーログアウト
+function endGameAndLogout() {
+
+  if (window.gameIsAdmin) {
+    alert('管理者は管理者ページからログアウトしてください。');
+    return;
+  }
+
+  if (!isLoggedIn) return;
+
+  const answer = confirm(
+    'おつかれさまでした！\nログアウトしますか？'
+  );
+
+  if (!answer) return;
+
+  // 今日のスタンプを追加
+  if (typeof window.addTodayStamp === 'function') {
+    window.addTodayStamp();
+  }
+
+  // 既存のログアウト処理を実行
+  logoutFromApp();
+}
+
+// HTMLから呼び出せるようにする
+window.endGameAndLogout = endGameAndLogout;
       // プレイヤー用：ゲーム終了時にログアウト
 function finishPlayerSession() {
   if (!isLoggedIn) return;
