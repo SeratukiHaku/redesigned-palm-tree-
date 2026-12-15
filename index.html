@@ -500,8 +500,13 @@
       <span class="card-sub">（すばやさ）</span>
     </button>
 
-    <button type="button" class="menu-card btn-exit"
-  onclick="endGameAndLogout()">
+<button type="button" class="menu-card btn-exit"
+  onclick="
+    if(confirm('ゲームを終了してログアウトしますか？')) {
+      window.addTodayStamp();
+      window.logoutFromApp();
+    }
+  ">
   <span class="card-icon">👋</span>
   <span class="card-title">おわり</span>
   <span class="card-sub">（ゲーム終了・ログアウト）</span>
