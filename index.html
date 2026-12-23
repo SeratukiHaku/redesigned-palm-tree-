@@ -2140,12 +2140,25 @@
       const root = document.getElementById('adminRankings');
       if (!root) return;
       root.replaceChildren();
+
+      // Supabase/PostgRESTの返却形式が配列・JSON文字列のどちらでも処理する。
+      if (typeof groups === 'string') {
+        try { groups = JSON.parse(groups); } catch (_) { groups = []; }
+      }
       if (!Array.isArray(groups) || groups.length === 0) {
-        root.textContent = 'ランキング記録はありません。';
+        root.textContent = 'ランキング記録はありません。ゲームをプレイしてから「履歴を更新」してください。';
         return;
       }
+
       groups.forEach(function(group) {
-        const section = document.createElement('div');
+        if (!group || typeof group !== 'object') return;
+        let rows = group.rows || group.records || [];
+        if (typeof rows === 'string') {
+          try { rows = JSON.parse(rows); } catch (_) { rows = []; }
+        }
+        if (!Array.isArray(rows)) rows = [];
+
+        const section = document.createElement('section');
         section.className = 'admin-section';
         section.style.margin = '12px 0';
         const heading = document.createElement('h3');
@@ -2158,17 +2171,38 @@
         const thead = document.createElement('thead');
         const trh = document.createElement('tr');
         ['順位','プレイヤー','最高スコア','記録日時'].forEach(function(label) {
-          const th = document.createElement('th'); th.textContent = label; trh.appendChild(th);
+          const th = document.createElement('th');
+          th.textContent = label;
+          trh.appendChild(th);
         });
-        thead.appendChild(trh); table.appendChild(thead);
+        thead.appendChild(trh);
+        table.appendChild(thead);
         const tbody = document.createElement('tbody');
-        (group.rows || []).forEach(function(row) {
+        rows.forEach(function(row) {
+          // SQL配列形式 [順位, 名前, 得点, 日時] とオブジェクト形式の両方に対応。
+          const values = Array.isArray(row)
+            ? row
+            : [row.rank_no ?? row.rank ?? '', row.player_name ?? row.name ?? '', row.score ?? '', row.played_at ?? row.recorded_at ?? ''];
           const tr = document.createElement('tr');
-          row.forEach(function(value) { const td = document.createElement('td'); td.textContent = value == null ? '' : String(value); tr.appendChild(td); });
+          for (let i = 0; i < 4; i++) {
+            const td = document.createElement('td');
+            td.textContent = values[i] == null ? '' : String(values[i]);
+            tr.appendChild(td);
+          }
           tbody.appendChild(tr);
         });
-        if (!tbody.children.length) { const tr=document.createElement('tr'); const td=document.createElement('td'); td.colSpan=4; td.textContent='記録はありません'; tr.appendChild(td); tbody.appendChild(tr); }
-        table.appendChild(tbody); wrap.appendChild(table); section.appendChild(wrap); root.appendChild(section);
+        if (!tbody.children.length) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = 4;
+          td.textContent = '記録はありません';
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+        }
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        section.appendChild(wrap);
+        root.appendChild(section);
       });
     }
 
@@ -2209,7 +2243,10 @@
         const logins = data.logins || [];
         const games = data.games || [];
         const counts = data.game_counts || {};
-        renderAdminRankings(data.rankings || []);
+        if (!Object.prototype.hasOwnProperty.call(data, 'rankings')) {
+          throw new Error('ランキング情報がデータベースから返されていません。Supabaseの更新SQLを実行してください。');
+        }
+        renderAdminRankings(data.rankings);
         document.getElementById('adminPlayerCount').textContent =
           data.total_players != null ? data.total_players : players.length;
         document.getElementById('adminLoginCount').textContent =
