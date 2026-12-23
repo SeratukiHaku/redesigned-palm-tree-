@@ -620,6 +620,27 @@
       <div class="admin-stat">ゲーム記録<strong id="adminGameCount">0</strong></div>
     </div>
     <section class="admin-section">
+      <h2>ゲーム別ランキング</h2>
+      <p>各ゲームの難易度・設定ごとに、プレイヤー別の最高スコアを表示します。</p>
+      <div id="adminRankings"></div>
+    </section>
+    <section class="admin-section">
+      <h2>履歴データの手動削除</h2>
+      <p>指定した日数より前のログイン履歴・ゲーム履歴だけを削除します。プレイヤー登録情報は削除されません。</p>
+      <div class="admin-actions" style="align-items:center;">
+        <label for="cleanupDays">保存する期間：</label>
+        <select id="cleanupDays" style="padding:10px;font-size:16px;border-radius:8px;">
+          <option value="30">直近30日</option>
+          <option value="90">直近90日</option>
+          <option value="180">直近180日</option>
+          <option value="365" selected>直近365日</option>
+        </select>
+        <button type="button" style="background:#c0392b;" onclick="manualCleanupHistory()">古い履歴を削除</button>
+      </div>
+      <p class="admin-hint">自動削除も毎日実行され、365日より古いログイン履歴・ゲーム履歴を削除します。</p>
+      <div id="cleanupStatus" class="admin-status" role="status"></div>
+    </section>
+    <section class="admin-section">
       <h2>ゲーム別プレイ回数</h2>
       <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>ゲーム</th><th>プレイ回数</th></tr></thead><tbody id="adminGameCounts"></tbody></table></div>
     </section>
@@ -1066,7 +1087,7 @@
         if (typeof addTodayStamp === 'function') addTodayStamp();
         // プレイ履歴を保存（けいさん：終了時の得点）
         if (typeof saveGameHistory === 'function') {
-          saveGameHistory('けいさんチャレンジ', score);
+          saveGameHistory('けいさんチャレンジ', score, (calcType === 'add' ? 'たしざん' : 'ひきざん') + '・' + (calcLevel === 'easy' ? 'かんたん' : calcLevel === 'normal' ? 'ふつう' : 'むずかしい'));
         }
 
         document.getElementById('calcQuestion').textContent = 'ゲームしゅうりょう！';
@@ -1460,7 +1481,7 @@
             if (typeof addTodayStamp === 'function') addTodayStamp();
             // プレイ履歴を保存（神経衰弱：そろえたペア数）
             if (typeof saveGameHistory === 'function') {
-              saveGameHistory('しんけいすいじゃく', matchedPairs);
+              saveGameHistory('しんけいすいじゃく', matchedPairs, selectedLevel === 'easy' ? 'かんたん' : selectedLevel === 'normal' ? 'ふつう' : 'むずかしい');
             }
             showMessage('🎉 パーフェクト！全部そろったよ！ 🎉', '#e67e22');
           }, 500);
@@ -1528,7 +1549,12 @@
 
   <!-- 1. 難易度（5段階ステージ）選択エリア -->
   <div id="moguraLevelArea" class="mogura-select-area">
-    <p class="mogura-step-title">むずかしさ（ステージ）を えらんでね！</p>
+    <p class="mogura-step-title">① 爆弾のあり・なしを えらんでね！</p>
+    <div class="mogura-bomb-choice">
+      <button type="button" id="moguraBombOn" class="mogura-bomb-btn selected" onclick="playSound('tap'); setMoguraBombMode(true)">💣 爆弾あり</button>
+      <button type="button" id="moguraBombOff" class="mogura-bomb-btn" onclick="playSound('tap'); setMoguraBombMode(false)">🐹 爆弾なし</button>
+    </div>
+    <p class="mogura-step-title">② むずかしさ（ステージ）を えらんでね！</p>
     
     <button type="button" class="mogura-level-btn btn-lv1" onclick="playSound('tap'); startMoguraGame(1)">
       ステージ１：超ゆっくり<br><small>(はじめての人向け・バクダンなし)</small>
@@ -1595,6 +1621,9 @@
       max-width: 440px;
       margin: 15px auto;
     }
+    .mogura-bomb-choice { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin:12px auto 20px; }
+    .mogura-bomb-btn { padding:13px 18px; font-size:18px; font-weight:bold; border:3px solid #bdc3c7; border-radius:14px; background:#ecf0f1; color:#2c3e50; cursor:pointer; }
+    .mogura-bomb-btn.selected { border-color:#2980b9; background:#d6eaf8; box-shadow:0 0 0 2px rgba(41,128,185,.15); }
     .mogura-step-title {
       font-size: 21px;
       font-weight: bold;
@@ -1733,6 +1762,13 @@
       let activeHole = -1;
       let currentType = '';
       let selectedStage = 3;
+      let selectedBombMode = true; // 既存動作を維持するため初期値は爆弾あり
+
+      window.setMoguraBombMode = function(enabled) {
+        selectedBombMode = enabled === true;
+        document.getElementById('moguraBombOn').classList.toggle('selected', selectedBombMode);
+        document.getElementById('moguraBombOff').classList.toggle('selected', !selectedBombMode);
+      };
 
       // 5段階の難易度設定（数値が大きいほど表示時間が長くゆっくりになる）
       const stageSettings = {
@@ -1780,7 +1816,9 @@
         document.getElementById('moguraScore').textContent = score;
         document.getElementById('moguraTimer').textContent = timeLeft;
 
-        if (selectedStage === 1) {
+        if (!selectedBombMode) {
+          document.getElementById('moguraMessage').textContent = '爆弾なし！モグラ(🐹)だけを たたこう！';
+        } else if (selectedStage === 1) {
           document.getElementById('moguraMessage').textContent = 'モグラ(🐹)を ゆっくり たたこう！';
         } else {
           document.getElementById('moguraMessage').textContent = 'モグラ(🐹)をたたこう！バクダン(💣)はダメ！';
@@ -1809,7 +1847,7 @@
         const targetEl = document.getElementById('target' + activeHole);
         const setting = stageSettings[selectedStage] || stageSettings[3];
 
-        if (Math.random() < setting.bombRatio) {
+        if (selectedBombMode && Math.random() < setting.bombRatio) {
           currentType = 'bomb';
           targetEl.textContent = '💣';
         } else {
@@ -1881,7 +1919,7 @@
         if (typeof addTodayStamp === 'function') addTodayStamp();
         // プレイ履歴を保存（モグラたたき：終了時の得点）
         if (typeof saveGameHistory === 'function') {
-          saveGameHistory('モグラたたき', score);
+          saveGameHistory('モグラたたき', score, 'ステージ' + selectedStage + '・爆弾' + (selectedBombMode ? 'あり' : 'なし'));
         }
 
         let messageHtml = '';
@@ -2057,14 +2095,15 @@
     }
 
     // ゲーム終了時のプレイ履歴を Supabase に保存
-    async function saveGameHistory(gameName, score) {
+    async function saveGameHistory(gameName, score, gameVariant) {
       if (!isLoggedIn || !currentPlayerName || !window.gameSessionToken || window.gameIsAdmin) return;
       try {
         const db = window.initGameSupabase();
         const { data, error } = await db.rpc('record_game_play', {
           p_session_token: window.gameSessionToken,
           p_game_name: String(gameName || ''),
-          p_score: Number.isFinite(Number(score)) ? Number(score) : 0
+          p_score: Number.isFinite(Number(score)) ? Number(score) : 0,
+          p_game_variant: String(gameVariant || '標準')
         });
         if (error) throw error;
         if (data && data.success === false) throw new Error(data.message || '保存できませんでした。');
@@ -2097,6 +2136,62 @@
       });
     }
 
+    function renderAdminRankings(groups) {
+      const root = document.getElementById('adminRankings');
+      if (!root) return;
+      root.replaceChildren();
+      if (!Array.isArray(groups) || groups.length === 0) {
+        root.textContent = 'ランキング記録はありません。';
+        return;
+      }
+      groups.forEach(function(group) {
+        const section = document.createElement('div');
+        section.className = 'admin-section';
+        section.style.margin = '12px 0';
+        const heading = document.createElement('h3');
+        heading.textContent = (group.game_name || 'ゲーム') + ' ／ ' + (group.game_variant || '標準');
+        section.appendChild(heading);
+        const wrap = document.createElement('div');
+        wrap.className = 'admin-table-wrap';
+        const table = document.createElement('table');
+        table.className = 'admin-table';
+        const thead = document.createElement('thead');
+        const trh = document.createElement('tr');
+        ['順位','プレイヤー','最高スコア','記録日時'].forEach(function(label) {
+          const th = document.createElement('th'); th.textContent = label; trh.appendChild(th);
+        });
+        thead.appendChild(trh); table.appendChild(thead);
+        const tbody = document.createElement('tbody');
+        (group.rows || []).forEach(function(row) {
+          const tr = document.createElement('tr');
+          row.forEach(function(value) { const td = document.createElement('td'); td.textContent = value == null ? '' : String(value); tr.appendChild(td); });
+          tbody.appendChild(tr);
+        });
+        if (!tbody.children.length) { const tr=document.createElement('tr'); const td=document.createElement('td'); td.colSpan=4; td.textContent='記録はありません'; tr.appendChild(td); tbody.appendChild(tr); }
+        table.appendChild(tbody); wrap.appendChild(table); section.appendChild(wrap); root.appendChild(section);
+      });
+    }
+
+    async function manualCleanupHistory() {
+      if (!window.gameIsAdmin || !window.gameSessionToken) return;
+      const days = Number(document.getElementById('cleanupDays').value || 365);
+      if (![30,90,180,365].includes(days)) return;
+      if (!confirm('現在から' + days + '日より前のログイン履歴・ゲーム履歴を削除します。\nプレイヤー登録情報は削除されません。\n実行しますか？')) return;
+      const status = document.getElementById('cleanupStatus');
+      status.textContent = '履歴を削除しています...';
+      try {
+        const db = window.initGameSupabase();
+        const { data, error } = await db.rpc('admin_cleanup_game_data', { p_session_token: window.gameSessionToken, p_days: days });
+        if (error) throw error;
+        if (!data || data.success === false) throw new Error((data && data.message) || '削除できませんでした。');
+        status.textContent = '削除完了：ログイン履歴 ' + (data.deleted_logins || 0) + '件、ゲーム履歴 ' + (data.deleted_games || 0) + '件';
+        await refreshAdminDashboard();
+      } catch (error) {
+        status.textContent = 'エラー：' + (error && error.message ? error.message : error);
+      }
+    }
+    window.manualCleanupHistory = manualCleanupHistory;
+
     async function refreshAdminDashboard() {
       if (!window.gameIsAdmin || !window.gameSessionToken) return;
       const status = document.getElementById('adminStatus');
@@ -2114,6 +2209,7 @@
         const logins = data.logins || [];
         const games = data.games || [];
         const counts = data.game_counts || {};
+        renderAdminRankings(data.rankings || []);
         document.getElementById('adminPlayerCount').textContent =
           data.total_players != null ? data.total_players : players.length;
         document.getElementById('adminLoginCount').textContent =
